@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Inventario y Ventas</title>
+    <style>
+        /* Estilos CSS básicos */
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f9; }
+        header { background-color: #0056b3; color: white; padding: 15px 10px; text-align: center; }
+        nav { display: flex; justify-content: space-around; background-color: #007bff; padding: 10px 0; }
+        nav button { background: none; border: none; color: white; padding: 10px 20px; cursor: pointer; font-size: 16px; flex-grow: 1; transition: background-color 0.3s; }
+        nav button.active { background-color: #0056b3; border-radius: 5px 5px 0 0; }
+        .container { padding: 20px; }
+        .module { background-color: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); margin-bottom: 20px;}
+        input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="time"] { width: 100%; padding: 10px; margin: 8px 0; display: inline-block; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button.primary { background-color: #28a745; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px; }
+        button.primary:hover { background-color: #1e7e34; }
+        .result-box { margin-top: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 4px; background-color: #e9ecef; }
+        #carrito-list table { width: 100%; border-collapse: collapse; }
+        #carrito-list th, #carrito-list td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; font-size: 0.9em; }
+        .msg-success { background-color: #d4edda; color: #155724; border-color: #c3e6cb; }
+        .msg-error { background-color: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+        
+        /* Estilo para stock bajo */
+        .low-stock {
+            color: white;
+            background-color: #dc3545; /* Rojo */
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        
+        /* Estilos específicos para el formulario de acceso */
+        #access-gate {
+            text-align: center;
+        }
+        #access-gate button {
+            background-color: #ffc107;
+            color: #343a40;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Inventario Express</h1>
+    </header>
+
+    <nav>
+        <button id="nav-cargar" class="active" onclick="showModule('cargar')">Cargar Stock / Reporte</button>
+        <button id="nav-vender" onclick="showModule('vender')">Vender</button>
+    </nav>
+
+    <div class="container">
+        
+        <div id="module-cargar" class="module">
+            <h2>Gestión de Stock y Reportes</h2>
+
+            <div id="access-gate">
+                <label for="validation-password">Ingresar Contraseña de Stock:</label>
+                <input type="password" id="validation-password" placeholder="Contraseña requerida">
+                <button onclick="validatePassword()">Acceder a la Gestión</button>
+                <div class="result-box" id="validation-result" style="margin-top: 10px; display: none;"></div>
+            </div>
+
+            <div id="stock-management-area" style="display:none;">
+                
+                <button class="primary" style="background-color: #17a2b8;" onclick="fetchStockReport()">
+                    Ver Cantidad de Productos Disponibles
+                </button>
+                <div id="stock-report-area" class="result-box" style="margin-top: 10px;">
+                    El reporte de stock se mostrará aquí.
+                </div>
+                
+                <hr>
+                
+                <h3>Resumen de Caja (Por Turno/Rango)</h3>
+
+                <label for="fecha-inicio">Fecha y Hora de Inicio:</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="date" id="fecha-inicio" placeholder="YYYY-MM-DD" style="flex: 1;">
+                    <input type="time" id="hora-inicio" placeholder="HH:MM" value="09:00" style="flex: 1;">
+                </div>
+
+                <label for="fecha-fin">Fecha y Hora de Fin:</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="date" id="fecha-fin" placeholder="YYYY-MM-DD" style="flex: 1;">
+                    <input type="time" id="hora-fin" placeholder="HH:MM" value="18:00" style="flex: 1;">
+                </div>
+
+                <button class="primary" style="background-color: #ffc107; color: #343a40; margin-top: 5px;" onclick="fetchCajaReport(true)">
+                    Ver Reporte por Rango/Turno
+                </button>
+                <button class="primary" style="background-color: #6c757d; margin-top: 5px;" onclick="fetchCajaReport(false)">
+                    Ver Reporte del Día Actual
+                </button>
+
+                <div id="caja-report-area" class="result-box" style="margin-top: 10px;">
+                    El resumen de caja se mostrará aquí.
+                </div>
+                
+                <hr>
+
+                <h3>Carga de Mercadería</h3>
+
+                <p>1. Escanea el código de barras:</p>
+                <button class="primary" style="background-color: #6c757d;" onclick="startScanner('cargar')">Iniciar Escáner (Simulación)</button>
+                <input type="text" id="barcode-input-cargar" placeholder="Código Escaneado">
+                
+                <label for="producto-nombre">Nombre del Producto:</label>
+                <input type="text" id="producto-nombre" placeholder="Ej: Caja de Tornillos P10" required>
+
+                <label for="producto-descripcion">Descripción:</label>
+                <input type="text" id="producto-descripcion" placeholder="Ej: Tornillos acero inoxidable 1/2'' (1000u)">
+
+                <label for="producto-costo">Costo Unitario (Adquisición):</label>
+                <input type="number" id="producto-costo" placeholder="Ej: 10.00" step="0.01" required>
+
+                <label for="producto-precio">Precio de Venta (Unidad):</label>
+                <input type="number" id="producto-precio" placeholder="Ej: 15.50" step="0.01" required>
+                
+                <label for="stock-cantidad">Cantidad a Cargar:</label>
+                <input type="number" id="stock-cantidad" value="1" min="1" required>
+
+                <button class="primary" onclick="submitCarga()">Guardar o Actualizar Stock</button>
+                
+                <div class="result-box" id="result-cargar">
+                    Resultado de Carga: Esperando datos.
+                </div>
+            </div>
+        </div>
+
+        <div id="module-vender" class="module" style="display:none;">
+            <h2>Módulo de Ventas</h2>
+
+            <p>1. Escanea el código del producto a vender:</p>
+            
+            <input type="text" 
+                   id="barcode-input-vender" 
+                   placeholder="Escanee el Código aquí..." 
+                   onkeyup="handleScan(event)" 
+                   autofocus>
+
+            <hr>
+
+            <h3>🛒 Carrito de Compras</h3>
+            <div id="carrito-list" class="result-box">
+                El carrito está vacío.
+            </div>
+
+            <div style="margin-top: 15px; padding: 10px; border: 2px solid #007bff; border-radius: 6px;">
+                
+                <div class="result-box" style="text-align: right; font-weight: bold; padding: 5px 0; background-color: #e9ecef;">
+                    <label>Total a Pagar:</label>
+                    <span id="total-pago" style="font-size: 2.2em; color: #dc3545;">$0.00</span>
+                </div>
+                
+                <hr style="margin: 5px 0;">
+
+                <label for="monto-pago" style="font-size: 1.1em; font-weight: bold;">Monto con que Paga:</label>
+                <input type="number" id="monto-pago" placeholder="Ej: 1000.00" step="0.01" oninput="calculateVuelto()">
+                
+                <div class="result-box" style="text-align: right; font-weight: bold; padding: 5px 0; background-color: #d4edda;">
+                    <label>Vuelto a Entregar:</label>
+                    <span id="vuelto-calculado" style="font-size: 2.2em; color: #155724;">$0.00</span>
+                </div>
+                
+            </div>
+            
+            <button class="primary" onclick="confirmVenta()">Confirmar Venta y Descargar Stock</button>
+        </div>
+
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:5000';
+        const FRONTEND_PASSWORD = "SuperStock2025"; // Debe coincidir con el backend
+        let carrito = {}; 
+        
+        // --- FUNCIONES DE INTERFAZ Y UTILIDAD ---
+
+        function showModule(moduleName) {
+            document.querySelectorAll('.module').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById('module-' + moduleName).style.display = 'block';
+            document.getElementById('nav-' + moduleName).classList.add('active');
+
+            // Intenta poner el foco en el input de venta si se cambia al módulo Vender
+            if (moduleName === 'vender') {
+                document.getElementById('barcode-input-vender').focus();
+            }
+        }
+
+        function updateResultBox(id, message, isSuccess) {
+            const box = document.getElementById(id);
+            box.innerHTML = message;
+            box.className = 'result-box ' + (isSuccess ? 'msg-success' : 'msg-error');
+            box.style.display = 'block';
+        }
+
+        // --- LÓGICA DE VALIDACIÓN DE ACCESO ---
+        
+        function validatePassword() {
+            const inputPass = document.getElementById('validation-password').value;
+            const gateDiv = document.getElementById('access-gate');
+            const managementArea = document.getElementById('stock-management-area');
+            
+            if (inputPass === FRONTEND_PASSWORD) {
+                updateResultBox('validation-result', 'Acceso concedido.', true);
+                gateDiv.style.display = 'none';
+                managementArea.style.display = 'block';
+            } else {
+                updateResultBox('validation-result', 'Contraseña incorrecta. Intente de nuevo.', false);
+                document.getElementById('validation-password').value = '';
+            }
+        }
+
+
+        // --- LÓGICA DE ESCANEO (Simulación de Carga) ---
+
+        function startScanner(module) {
+            let simulatedBarcode = prompt(`SIMULACIÓN: Introduce el código de barras para ${module}:`);
+            if (simulatedBarcode) {
+                if (module === 'cargar') {
+                    document.getElementById('barcode-input-cargar').value = simulatedBarcode;
+                }
+            }
+        }
+        
+        // --- LÓGICA DE ESCANEO REAL (USB) ---
+        function handleScan(event) {
+            // Se activa al presionar Enter (código 13 o 'Enter')
+            if (event.key === 'Enter' || event.keyCode === 13) {
+                const barcodeInput = document.getElementById('barcode-input-vender');
+                const barcode = barcodeInput.value.trim();
+
+                if (barcode) {
+                    buscarProductoParaVenta(barcode);
+                    
+                    // Limpia el campo para el siguiente escaneo
+                    barcodeInput.value = ''; 
+                }
+                
+                // Mantiene el foco en el input
+                barcodeInput.focus(); 
+                event.preventDefault(); 
+            }
+        }
+
+
+        // --- LÓGICA DE CARGA DE STOCK ---
+
+        function submitCarga() {
+            const barcode = document.getElementById('barcode-input-cargar').value;
+            const producto = document.getElementById('producto-nombre').value;
+            const descripcion = document.getElementById('producto-descripcion').value;
+            const precio = document.getElementById('producto-precio').value;
+            const costo = document.getElementById('producto-costo').value; 
+            const cantidad = parseInt(document.getElementById('stock-cantidad').value);
+            const password = FRONTEND_PASSWORD; 
+
+            if (!barcode || !cantidad || !producto || !precio || !costo) {
+                updateResultBox('result-cargar', "ERROR: Debe completar todos los campos.", false);
+                return;
+            }
+
+            const dataToSend = { barcode, producto, descripcion, precio, costo, cantidad, password };
+            
+            updateResultBox('result-cargar', "Enviando datos a Python...", true);
+
+            fetch(API_URL + '/cargar_stock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dataToSend)
+            })
+            .then(response => response.json())
+            .then(data => {
+                updateResultBox('result-cargar', data.message, data.success);
+            })
+            .catch(error => {
+                updateResultBox('result-cargar', `ERROR DE CONEXIÓN: ${error.name}: ${error.message}`, false);
+            });
+        }
+
+        // --- LÓGICA DE REPORTE DE STOCK ---
+        
+        function fetchStockReport() {
+            const reportArea = document.getElementById('stock-report-area');
+            reportArea.innerHTML = "Cargando reporte de stock...";
+
+            fetch(API_URL + '/reporte_stock')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayStockReport(data.productos);
+                } else {
+                    reportArea.innerHTML = `<span class="msg-error">ERROR: ${data.message}</span>`;
+                }
+            })
+            .catch(error => {
+                reportArea.innerHTML = `<span class="msg-error">Error de conexión: ${error}</span>`;
+            });
+        }
+
+        function displayStockReport(productos) {
+            const reportArea = document.getElementById('stock-report-area');
+            const LOW_STOCK_THRESHOLD = 5; 
+
+            if (productos.length === 0) {
+                reportArea.innerHTML = "No hay productos registrados en el inventario.";
+                return;
+            }
+
+            let html = '<h4>Stock Actual (Umbral bajo: ' + LOW_STOCK_THRESHOLD + ' unidades)</h4>';
+            html += '<table><thead><tr><th>Producto</th><th>Stock Actual</th></tr></thead><tbody>';
+
+            productos.forEach(p => {
+                const isLowStock = p.stock <= LOW_STOCK_THRESHOLD && p.stock > 0;
+                const styleClass = isLowStock ? 'class="low-stock"' : '';
+                
+                html += `
+                    <tr>
+                        <td>${p.nombre}</td>
+                        <td>
+                            <span ${styleClass}>${p.stock}</span>
+                        </td>
+                    </tr>
+                `;
+            });
+            html += '</tbody></table>';
+            reportArea.innerHTML = html;
+        }
+
+        // --- LÓGICA DE REPORTE DE CAJA (CON HORA) ---
+        
+        function fetchCajaReport(useRange = false) {
+            const reportArea = document.getElementById('caja-report-area');
+            let dataToSend = {};
+            let message = "Cargando resumen de caja del día...";
+
+            if (useRange) {
+                const fechaInicio = document.getElementById('fecha-inicio').value;
+                const horaInicio = document.getElementById('hora-inicio').value;
+                const fechaFin = document.getElementById('fecha-fin').value;
+                const horaFin = document.getElementById('hora-fin').value;
+                
+                if (!fechaInicio || !horaInicio || !fechaFin || !horaFin) {
+                    updateResultBox('caja-report-area', 'Debe seleccionar FECHA y HORA de inicio y fin para ver el rango.', false);
+                    return;
+                }
+
+                const datetimeInicio = new Date(`${fechaInicio}T${horaInicio}:00`);
+                const datetimeFin = new Date(`${fechaFin}T${horaFin}:00`);
+
+                if (datetimeInicio >= datetimeFin) {
+                    updateResultBox('caja-report-area', 'El momento de inicio debe ser anterior al momento de fin.', false);
+                    return;
+                }
+
+                dataToSend = { 
+                    fecha_inicio: fechaInicio, 
+                    hora_inicio: horaInicio,
+                    fecha_fin: fechaFin,
+                    hora_fin: horaFin
+                };
+                message = `Cargando resumen de caja desde ${fechaInicio} ${horaInicio} hasta ${fechaFin} ${horaFin}...`;
+            }
+            
+            reportArea.innerHTML = message;
+
+            fetch(API_URL + '/reporte_caja', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dataToSend)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayCajaReport(data.reporte, data.rango_display);
+                } else {
+                    updateResultBox('caja-report-area', `ERROR: ${data.message}`, false);
+                }
+            })
+            .catch(error => {
+                updateResultBox('caja-report-area', `Error de conexión con el servidor: ${error.message}`, false);
+            });
+        }
+
+        function displayCajaReport(reporte, rangoDisplay) {
+            const reportArea = document.getElementById('caja-report-area');
+            
+            const totalVenta = parseFloat(reporte.total_venta_periodo);
+            const totalCMV = parseFloat(reporte.total_cmv_periodo);
+            const totalGanancia = parseFloat(reporte.total_ganancia_periodo);
+
+            let html = `<h4>Resumen de Caja: ${rangoDisplay}</h4>`;
+            html += '<table style="width: 100%;">';
+            html += `<tr><td>💰 **Total Venta Bruta**</td><td style="text-align: right; font-size: 1.1em; color: #28a745;">**$${totalVenta.toFixed(2)}**</td></tr>`;
+            html += `<tr><td>🛒 Costo de Mercadería Vendida (CMV)</td><td style="text-align: right;">$${totalCMV.toFixed(2)}</td></tr>`;
+            html += `<tr><td>📈 **Ganancia Neta del Período**</td><td style="text-align: right; font-size: 1.1em; font-weight: bold; color: #007bff;">**$${totalGanancia.toFixed(2)}**</td></tr>`;
+            html += '</table>';
+
+            updateResultBox('caja-report-area', html, true);
+        }
+
+
+        // --- LÓGICA DE VENTA ---
+
+        function buscarProductoParaVenta(barcode) {
+            const carritoList = document.getElementById('carrito-list');
+            carritoList.innerHTML = "Buscando producto...";
+
+            fetch(API_URL + '/obtener_producto/' + barcode)
+            .then(response => {
+                if (response.status === 404) {
+                    throw new Error('Producto no encontrado.');
+                }
+                if (!response.ok) {
+                    throw new Error('Error del servidor al buscar producto.');
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    addToCarrito(data.product); 
+                } else {
+                    carritoList.innerHTML = data.message;
+                }
+            })
+            .catch(error => {
+                carritoList.innerHTML = `Error: ${error.message}`;
+                updateCarritoDisplay(); 
+            });
+        }
+
+        function addToCarrito(productInfo) {
+            const barcode = productInfo.codigo_barras;
+            
+            if (carrito[barcode]) {
+                carrito[barcode].quantity += 1;
+            } else {
+                carrito[barcode] = { 
+                    name: productInfo.nombre,
+                    desc: productInfo.descripcion,
+                    price: parseFloat(productInfo.precio),
+                    costo: parseFloat(productInfo.costo_unitario), 
+                    quantity: 1,
+                    stock_available: productInfo.stock 
+                };
+            }
+            
+            updateCarritoDisplay();
+        }
+
+        function updateCarritoDisplay() {
+            let total = 0.0;
+            const barcodes = Object.keys(carrito);
+
+            if (barcodes.length === 0) {
+                document.getElementById('carrito-list').innerHTML = "El carrito está vacío.";
+                document.getElementById('total-pago').innerText = "$0.00";
+                document.getElementById('monto-pago').value = "";
+                document.getElementById('vuelto-calculado').innerText = "$0.00";
+                return;
+            }
+
+            let html = '<table><thead><tr><th>Producto</th><th>Cant.</th><th>Precio U.</th><th>Subtotal</th></tr></thead><tbody>';
+
+            barcodes.forEach(barcode => {
+                const item = carrito[barcode];
+                const subtotal = item.price * item.quantity;
+                total += subtotal;
+
+                html += `
+                    <tr>
+                        <td>${item.name} (${item.desc.substring(0, 20)}...)</td>
+                        <td>
+                            <input type="number" value="${item.quantity}" min="0" 
+                                onchange="updateCarritoQuantity('${barcode}', this.value)" style="width: 50px;">
+                        </td>
+                        <td>$${item.price.toFixed(2)}</td>
+                        <td>$${subtotal.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+            html += '</tbody></table>';
+
+            document.getElementById('carrito-list').innerHTML = html;
+            
+            document.getElementById('total-pago').innerText = `$${total.toFixed(2)}`;
+            calculateVuelto(); 
+        }
+
+        function updateCarritoQuantity(barcode, newQuantity) {
+            const quantity = parseInt(newQuantity);
+            if (quantity > 0) {
+                carrito[barcode].quantity = quantity;
+            } else {
+                delete carrito[barcode]; 
+            }
+            updateCarritoDisplay();
+        }
+
+        // --- FUNCIÓN DE CÁLCULO DE VUELTO ---
+        function calculateVuelto() {
+            const totalElement = document.getElementById('total-pago');
+            const pagoInput = document.getElementById('monto-pago');
+            const vueltoElement = document.getElementById('vuelto-calculado');
+            
+            const totalText = totalElement.innerText.replace('$', '').replace(',', '');
+            const totalPagar = parseFloat(totalText) || 0;
+            
+            const montoPagado = parseFloat(pagoInput.value) || 0;
+            
+            let vuelto = montoPagado - totalPagar;
+
+            if (vuelto < 0 && totalPagar > 0) {
+                vueltoElement.innerText = `Faltan $${Math.abs(vuelto).toFixed(2)}`;
+                vueltoElement.style.color = '#dc3545';
+                return;
+            }
+            
+            if (totalPagar == 0) {
+                 vueltoElement.innerText = "$0.00";
+            } else {
+                vueltoElement.innerText = `$${vuelto.toFixed(2)}`;
+            }
+            
+            vueltoElement.style.color = '#155724';
+        }
+
+
+        // --- MODIFICACIÓN DE CONFIRMAR VENTA ---
+        function confirmVenta() {
+            if (Object.keys(carrito).length === 0) {
+                alert("El carrito está vacío. ¡Escanee productos para vender!");
+                return;
+            }
+            
+            const pagoInput = document.getElementById('monto-pago');
+            const montoPagado = parseFloat(pagoInput.value);
+
+            const totalText = document.getElementById('total-pago').innerText.replace('$', '').replace(',', '');
+            const totalPagar = parseFloat(totalText);
+
+            if (isNaN(montoPagado) || montoPagado <= 0) {
+                alert("Debe ingresar el monto con que paga el cliente.");
+                pagoInput.focus();
+                return;
+            }
+
+            if (montoPagado < totalPagar) {
+                alert(`El monto pagado ($${montoPagado.toFixed(2)}) es insuficiente. Faltan $${(totalPagar - montoPagado).toFixed(2)}.`);
+                pagoInput.focus();
+                return;
+            }
+
+
+            const dataToSend = { carrito: carrito }; 
+            
+            fetch(API_URL + '/confirmar_venta', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dataToSend)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const vuelto = montoPagado - data.total;
+                    alert(`¡Venta Exitosa! Total: $${data.total.toFixed(2)}. Vuelto a entregar: $${vuelto.toFixed(2)}`);
+                    carrito = {}; 
+                    pagoInput.value = "";
+                    updateCarritoDisplay();
+                    fetchCajaReport(false); 
+                } else {
+                    alert(`Error al procesar la venta: ${data.message}`);
+                }
+            })
+            .catch(error => {
+                alert(`Error de conexión con el servidor: ${error}`);
+            });
+        }
+        
+        // --- INICIO PREDETERMINADO: MÓDULO DE VENTA ---
+        showModule('vender');
+    </script>
+</body>
+</html>
